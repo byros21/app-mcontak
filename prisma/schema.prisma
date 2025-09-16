@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Cliente {
+  id                    String   @id @default(cuid())
+  cli_numid             String   @unique
+  cli_ctasocio          String?
+  cli_nombres           String
+  cli_fh_nacimiento     String?
+  cli_genero            String?
+  cli_tipoiden          String?
+  cli_ecivil            String?
+  cli_telefonos         String?
+  cli_direccion         String?
+  cli_referencia        String?
+  cli_provincia         String?
+  cli_canton            String?
+  cli_parroquia         String?
+  cli_calificacioninterna String?
+  cli_calificacionexterna String?
+  cli_calificacionzima  String?
+  cli_observaciones     String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  deudas               Deuda[]
+}
+
+model Deuda {
+  id                   String   @id @default(cuid())
+  deu_codigo           String   @unique
+  deu_cliente          String
+  deu_cliente_nombre   String
+  deu_ctasocio         String?
+  deu_numsucursal      String?
+  deu_monto            Float
+  deu_tasa             Float
+  deu_totaldeuda       Float
+  deu_fc_desembolso    String?
+  deu_fc_vencimiento   String?
+  deu_fc_ultimopago    String?
+  deu_fc_corte         String?
+  deu_fc_carga         String?
+  deu_cap_vigente      Float
+  deu_cap_vencido      Float
+  deu_cap_legal        Float
+  deu_cap_castigado    Float
+  deu_mora             Float
+  deu_interes          Float
+  deu_cap_cuotas       Int?
+  deu_valor_cuota      Float?
+  deu_frecuencia       String?
+  deu_plazo            Int?
+  deu_diasvencidos     Int?
+  deu_status           String?   // VIGENTE, VENCIDO, LEGAL, CASTIGADO
+  deu_condicion        String?
+  deu_producto         String?
+  deu_tipo_prod        String?
+  deu_garante          String?
+  deu_garantia         String?
+  deu_abogado          String?
+  deu_usuario_apro     String?
+  deu_observaciones    String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  
+  clienteId            String?
+  cliente              Cliente? @relation(fields: [clienteId], references: [id])
+  
+  tareas               TareaCobranza[]
+}
+
+model Gestor {
+  id                   String   @id @default(cuid())
+  ges_codigo           String   @unique
+  ges_nombre           String
+  ges_telefono         String?
+  ges_email            String?
+  ges_departamento    String?
+  ges_activo           Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  
+  tareas               TareaCobranza[]
+}
+
+model TareaCobranza {
+  id                   String   @id @default(cuid())
+  tar_titulo           String
+  tar_descripcion      String?
+  tar_estado           String   @default("NUEVAS")  // NUEVAS, ASIGNADAS, PROCESO, SUSPENDIDAS, NOTIFICAR, FINALIZADAS
+  tar_prioridad        String   @default("MEDIA") // ALTA, MEDIA, BAJA
+  tar_fecha_creacion   DateTime @default(now())
+  tar_fecha_asignacion DateTime?
+  tar_fecha_vencimiento DateTime?
+  tar_fecha_completada DateTime?
+  tar_tipo_contacto    String?  // LLAMADA, VISITA, EMAIL, WHATSAPP
+  tar_resultado_contacto String? // CONTACTADO, NO_CONTACTADO, DEJAR_MENSAJE
+  tar_observaciones    String?
+  tar_acuerdos_pago   String?  // Detalles de acuerdos de pago
+  tar_proximo_contacto String?  // Fecha y hora del próximo contacto
+  tar_monto_acordado   Float?   // Monto acordado en el pago
+  tar_fecha_acuerdo    String?  // Fecha del acuerdo de pago
+  
+  deudaId              String
+  deuda                Deuda @relation(fields: [deudaId], references: [id])
+  
+  gestorId             String?
+  gestor               Gestor? @relation(fields: [gestorId], references: [id])
+  
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  
+  @@index([tar_estado])
+  @@index([gestorId])
+  @@index([deudaId])
+}
