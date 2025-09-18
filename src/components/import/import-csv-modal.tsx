@@ -1,97 +1,90 @@
-'use client'
+"use client"
 
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Progress } from '@/components/ui/progress'
-import { Badge } from '@/components/ui/badge'
-import { Upload, FileText, CheckCircle, XCircle, AlertCircle } from 'lucide-react'
+import { useState } from "react"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Progress } from "@/components/ui/progress"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Upload, FileText, CheckCircle, AlertCircle, X, Building } from "lucide-react"
 
-interface ImportResult {
-  message: string
-  totalRows: number
-  success: number
-  errors: number
-  errorDetails: string[]
+interface Empresa {
+  id: string
+  nombre: string
+  codigoRuc: string
 }
 
-interface ImportCSVModalProps {
-  type: 'deudas' // Solo tipo deudas para el nuevo flujo
-  title: string
-  description: string
-  onImportComplete?: (result: ImportResult) => void
+interface ImportCsvModalProps {
+  onImport: (file: File, empresaId: string) => Promise<void>
+  empresas: Empresa[]
+  title?: string
+  description?: string
+  acceptedFormats?: string[]
+  maxSizeMB?: number
   children: React.ReactNode
 }
 
-export function ImportCSVModal({ 
-  type, 
-  title, 
-  description, 
-  onImportComplete, 
-  children 
-}: ImportCSVModalProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export function ImportCsvModal({
+  onImport,
+  empresas,
+  title = "Importar desde CSV",
+  description = "Selecciona un archivo CSV para importar datos de deudas",
+  acceptedFormats = [".csv"],
+  maxSizeMB = 4,
+  children
+}: ImportCsvModalProps) {
+  const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
+  const [selectedEmpresa, setSelectedEmpresa] = useState<string>("")
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
-  const [result, setResult] = useState<ImportResult | null>(null)
-  const [dragActive, setDragActive] = useState(false)
+  const [uploadStatus, setUploadStatus] = useState<'idle' | 'success' | 'error'>('idle')
+  const [errorMessage, setErrorMessage] = useState("")
 
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.type === 'dragenter' || e.type === 'dragover') {
-      setDragActive(true)
-    } else if (e.type === 'dragleave') {
-      setDragActive(false)
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = event.target.files?.[0]
+    if (selectedFile) {
+      // Validar formato
+      const fileExtension = '.' + selectedFile.name.split('.').pop()?.toLowerCase()
+      if (!acceptedFormats.includes(fileExtension)) {
+        setErrorMessage(`Formato no válido. Formatos aceptados: ${acceptedFormats.join(', ')}`)
+        setUploadStatus('error')
+        return
+      }
+
+      // Validar tamaño
+      if (selectedFile.size > maxSizeMB * 1024 * 1024) {
+        setErrorMessage(`El archivo es demasiado grande. Tamaño máximo: ${maxSizeMB}MB`)
+        setUploadStatus('error')
+        return
+      }
+
+      setFile(selectedFile)
+      setUploadStatus('idle')
+      setErrorMessage("")
     }
-  }
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setDragActive(false)
-    
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFile(e.dataTransfer.files[0])
-    }
-  }
-
-  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      handleFile(e.target.files[0])
-    }
-  }
-
-  const handleFile = (file: File) => {
-    // Validate file type
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      alert('Por favor selecciona un archivo CSV')
-      return
-    }
-
-    // Validate file size (4MB)
-    if (file.size > 4 * 1024 * 1024) {
-      alert('El archivo no debe exceder los 4MB')
-      return
-    }
-
-    setFile(file)
-    setResult(null)
   }
 
   const handleUpload = async () => {
-    if (!file) return
+    if (!file || !selectedEmpresa) return
 
     setIsUploading(true)
     setUploadProgress(0)
+    setUploadStatus('idle')
+    setErrorMessage("")
 
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('type', type)
-
-      // Simulate progress
+      // Simular progreso
       const progressInterval = setInterval(() => {
         setUploadProgress(prev => {
           if (prev >= 90) {
@@ -102,202 +95,164 @@ export function ImportCSVModal({
         })
       }, 200)
 
-      const response = await fetch('/api/import', {
-        method: 'POST',
-        body: formData
-      })
-
+      await onImport(file, selectedEmpresa)
+      
       clearInterval(progressInterval)
       setUploadProgress(100)
-
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Error al importar el archivo')
-      }
-
-      const result: ImportResult = await response.json()
-      setResult(result)
+      setUploadStatus('success')
       
-      if (onImportComplete) {
-        onImportComplete(result)
-      }
-
+      // Cerrar modal después de 2 segundos
+      setTimeout(() => {
+        setOpen(false)
+        resetForm()
+      }, 2000)
+      
     } catch (error) {
-      console.error('Error uploading file:', error)
-      alert(error instanceof Error ? error.message : 'Error al importar el archivo')
+      setUploadStatus('error')
+      setErrorMessage(error instanceof Error ? error.message : "Error al importar el archivo")
     } finally {
       setIsUploading(false)
-      setTimeout(() => setUploadProgress(0), 1000)
     }
   }
 
   const resetForm = () => {
     setFile(null)
-    setResult(null)
+    setSelectedEmpresa("")
     setUploadProgress(0)
+    setUploadStatus('idle')
+    setErrorMessage("")
+    setIsUploading(false)
   }
 
-  const closeModal = () => {
-    setIsOpen(false)
-    resetForm()
+  const handleClose = () => {
+    if (!isUploading) {
+      setOpen(false)
+      resetForm()
+    }
   }
+
+  const isUploadDisabled = !file || !selectedEmpresa || isUploading
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {description}
           </DialogDescription>
         </DialogHeader>
+        
+        <div className="grid gap-4 py-4">
+          {/* Selección de Empresa */}
+          <div className="space-y-2">
+            <Label htmlFor="empresa">Empresa *</Label>
+            <Select value={selectedEmpresa} onValueChange={setSelectedEmpresa}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecciona una empresa" />
+              </SelectTrigger>
+              <SelectContent>
+                {empresas.map((empresa) => (
+                  <SelectItem key={empresa.id} value={empresa.id}>
+                    <div className="flex items-center gap-2">
+                      <Building className="h-4 w-4" />
+                      <span>{empresa.nombre}</span>
+                      <span className="text-muted-foreground text-sm">({empresa.codigoRuc})</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="space-y-6">
-          {/* File Upload Area */}
-          {!result && (
-            <div
-              className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
-                dragActive
-                  ? 'border-blue-400 bg-blue-50'
-                  : file
-                  ? 'border-green-400 bg-green-50'
-                  : 'border-gray-300 hover:border-gray-400'
-              }`}
-              onDragEnter={handleDrag}
-              onDragLeave={handleDrag}
-              onDragOver={handleDrag}
-              onDrop={handleDrop}
-            >
-              <input
-                type="file"
-                accept=".csv"
-                onChange={handleFileInput}
-                className="hidden"
-                id="file-upload"
-                disabled={isUploading}
-              />
-              
-              <div className="space-y-4">
-                <div className="flex justify-center">
-                  {file ? (
-                    <FileText className="h-12 w-12 text-green-600" />
-                  ) : (
-                    <Upload className="h-12 w-12 text-gray-400" />
-                  )}
-                </div>
-                
-                {file ? (
-                  <div>
-                    <p className="text-sm font-medium text-green-800">
-                      {file.name}
-                    </p>
-                    <p className="text-xs text-green-600">
-                      {(file.size / 1024).toFixed(1)} KB
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-sm text-gray-600">
-                      Arrastra un archivo CSV aquí o haz clic para seleccionar
-                    </p>
-                    <p className="text-xs text-gray-500 mt-2">
-                      Máximo 4MB, formato CSV
-                    </p>
-                  </div>
-                )}
-                
-                {!file && (
-                  <label
-                    htmlFor="file-upload"
-                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 cursor-pointer disabled:opacity-50"
-                  >
-                    Seleccionar Archivo
-                  </label>
-                )}
-              </div>
+          {/* Carga de Archivo */}
+          {!file && (
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+              <Upload className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+              <Label htmlFor="file-upload" className="cursor-pointer">
+                <span className="text-sm text-gray-600">
+                  Haz clic para seleccionar un archivo o arrástralo aquí
+                </span>
+                <Input
+                  id="file-upload"
+                  type="file"
+                  accept={acceptedFormats.join(',')}
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </Label>
+              <p className="text-xs text-gray-500 mt-2">
+                Formatos aceptados: {acceptedFormats.join(', ')} (Máx. {maxSizeMB}MB)
+              </p>
             </div>
           )}
 
-          {/* Upload Progress */}
-          {isUploading && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span>Subiendo archivo...</span>
-                <span>{uploadProgress}%</span>
-              </div>
-              <Progress value={uploadProgress} className="w-full" />
-            </div>
-          )}
-
-          {/* Results */}
-          {result && (
+          {file && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                <div className="flex items-center space-x-2">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <span className="font-medium">Importación completada</span>
+              <div className="flex items-center justify-between p-3 border rounded-lg">
+                <div className="flex items-center space-x-3">
+                  <FileText className="h-8 w-8 text-blue-500" />
+                  <div>
+                    <p className="text-sm font-medium">{file.name}</p>
+                    <p className="text-xs text-gray-500">
+                      {(file.size / 1024 / 1024).toFixed(2)} MB
+                    </p>
+                  </div>
                 </div>
-                <Badge variant="outline">
-                  {result.totalRows} filas procesadas
-                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFile(null)}
+                  disabled={isUploading}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="text-center p-3 bg-green-50 rounded-lg">
-                  <div className="text-2xl font-bold text-green-600">{result.success}</div>
-                  <div className="text-sm text-green-700">Exitosos</div>
-                </div>
-                <div className="text-center p-3 bg-red-50 rounded-lg">
-                  <div className="text-2xl font-bold text-red-600">{result.errors}</div>
-                  <div className="text-sm text-red-700">Errores</div>
-                </div>
-              </div>
-
-              {result.errors > 0 && result.errorDetails.length > 0 && (
+              {isUploading && (
                 <div className="space-y-2">
-                  <div className="flex items-center space-x-2 text-sm font-medium text-red-700">
-                    <AlertCircle className="h-4 w-4" />
-                    <span>Detalles de errores:</span>
+                  <div className="flex items-center justify-between text-sm">
+                    <span>Procesando archivo...</span>
+                    <span>{uploadProgress}%</span>
                   </div>
-                  <div className="max-h-32 overflow-y-auto space-y-1">
-                    {result.errorDetails.slice(0, 10).map((error, index) => (
-                      <div key={index} className="text-xs text-red-600 bg-red-50 p-2 rounded">
-                        {error}
-                      </div>
-                    ))}
-                    {result.errorDetails.length > 10 && (
-                      <div className="text-xs text-gray-500 text-center">
-                        ... y {result.errorDetails.length - 10} errores más
-                      </div>
-                    )}
-                  </div>
+                  <Progress value={uploadProgress} className="w-full" />
                 </div>
+              )}
+
+              {uploadStatus === 'success' && (
+                <Alert>
+                  <CheckCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Archivo importado exitosamente. Las deudas han sido agregadas a la columna "NUEVAS".
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {uploadStatus === 'error' && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    {errorMessage}
+                  </AlertDescription>
+                </Alert>
               )}
             </div>
           )}
-
-          {/* Actions */}
-          <div className="flex justify-end space-x-2">
-            <Button variant="outline" onClick={closeModal}>
-              {result ? 'Cerrar' : 'Cancelar'}
-            </Button>
-            
-            {!result && file && !isUploading && (
-              <Button onClick={handleUpload}>
-                Importar
-              </Button>
-            )}
-            
-            {result && (
-              <Button onClick={resetForm}>
-                Importar Otro Archivo
-              </Button>
-            )}
-          </div>
         </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={handleClose} disabled={isUploading}>
+            {uploadStatus === 'success' ? 'Cerrar' : 'Cancelar'}
+          </Button>
+          {file && uploadStatus !== 'success' && (
+            <Button onClick={handleUpload} disabled={isUploadDisabled}>
+              {isUploading ? 'Importando...' : 'Importar Deudas'}
+            </Button>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

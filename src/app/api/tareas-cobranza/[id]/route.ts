@@ -7,29 +7,58 @@ export async function PUT(
 ) {
   try {
     const body = await request.json()
+    const { tar_estado, gestorId, tar_fecha_completada, ...updateData } = body
+
+    // Build update object dynamically
+    const updateObject: any = { ...updateData }
     
+    if (tar_estado) {
+      updateObject.tar_estado = tar_estado
+      
+      // If marking as completed, set completion date
+      if (tar_estado === 'FINALIZADAS' && !tar_fecha_completada) {
+        updateObject.tar_fecha_completada = new Date()
+      }
+      
+      // If moving out of completed status, clear completion date
+      if (tar_estado !== 'FINALIZADAS') {
+        updateObject.tar_fecha_completada = null
+      }
+    }
+    
+    if (gestorId !== undefined) {
+      updateObject.gestorId = gestorId
+      
+      // If assigning a gestor, set assignment date
+      if (gestorId && !body.tar_fecha_asignacion) {
+        updateObject.tar_fecha_asignacion = new Date()
+      }
+    }
+
+    if (tar_fecha_completada) {
+      updateObject.tar_fecha_completada = new Date(tar_fecha_completada)
+    }
+
     const tarea = await db.tareaCobranza.update({
       where: { id: params.id },
-      data: {
-        tar_estado: body.tar_estado,
-        tar_prioridad: body.tar_prioridad,
-        tar_fecha_vencimiento: body.tar_fecha_vencimiento ? new Date(body.tar_fecha_vencimiento) : null,
-        tar_fecha_asignacion: body.gestorId && !body.tar_fecha_asignacion ? new Date() : body.tar_fecha_asignacion,
-        tar_fecha_completada: body.tar_estado === 'FINALIZADAS' ? new Date() : null,
-        tar_tipo_contacto: body.tar_tipo_contacto,
-        tar_resultado_contacto: body.tar_resultado_contacto,
-        tar_observaciones: body.tar_observaciones,
-        tar_acuerdos_pago: body.tar_acuerdos_pago,
-        tar_proximo_contacto: body.tar_proximo_contacto,
-        tar_monto_acordado: body.tar_monto_acordado,
-        tar_fecha_acuerdo: body.tar_fecha_acuerdo,
-        gestorId: body.gestorId
-      },
+      data: updateObject,
       include: {
-        gestor: true,
+        gestor: {
+          select: {
+            id: true,
+            ges_nombre: true,
+            ges_codigo: true
+          }
+        },
         deuda: {
           include: {
-            cliente: true
+            cliente: {
+              select: {
+                cli_nombres: true,
+                cli_numid: true,
+                cli_telefonos: true
+              }
+            }
           }
         }
       }

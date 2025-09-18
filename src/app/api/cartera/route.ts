@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { Cartera } from '@prisma/client'
+import { Deuda } from '@prisma/client'
 
 export async function GET(request: NextRequest) {
   try {
@@ -16,19 +16,19 @@ export async function GET(request: NextRequest) {
 
     if (search) {
       where.OR = [
-        { car_cliente_nombre: { contains: search, mode: 'insensitive' } },
-        { car_codigo: { contains: search, mode: 'insensitive' } },
-        { car_ctasocio: { contains: search, mode: 'insensitive' } },
-        { car_ejecutivo: { contains: search, mode: 'insensitive' } }
+        { deu_cliente_nombre: { contains: search, mode: 'insensitive' } },
+        { deu_codigo: { contains: search, mode: 'insensitive' } },
+        { deu_ctasocio: { contains: search, mode: 'insensitive' } },
+        { deu_abogado: { contains: search, mode: 'insensitive' } }
       ]
     }
 
     if (status && status !== 'all') {
-      where.car_status = status
+      where.deu_status = status
     }
 
     const [cartera, total] = await Promise.all([
-      db.cartera.findMany({
+      db.deuda.findMany({
         where,
         skip,
         take: limit,
@@ -46,25 +46,25 @@ export async function GET(request: NextRequest) {
           }
         }
       }),
-      db.cartera.count({ where })
+      db.deuda.count({ where })
     ])
 
     // Calculate summary statistics
-    const summary = await db.cartera.groupBy({
-      by: ['car_status'],
+    const summary = await db.deuda.groupBy({
+      by: ['deu_status'],
       _count: {
-        car_status: true
+        deu_status: true
       },
       _sum: {
-        car_monto: true,
-        car_totaldeuda: true,
-        car_mora: true
+        deu_monto: true,
+        deu_totaldeuda: true,
+        deu_mora: true
       },
       where: search ? where : {}
     })
 
     return NextResponse.json({
-      cartera,
+      deuda: cartera,
       summary,
       pagination: {
         page,
@@ -74,9 +74,9 @@ export async function GET(request: NextRequest) {
       }
     })
   } catch (error) {
-    console.error('Error fetching cartera:', error)
+    console.error('Error fetching deuda:', error)
     return NextResponse.json(
-      { error: 'Error al obtener cartera' },
+      { error: 'Error al obtener deuda' },
       { status: 500 }
     )
   }
@@ -86,45 +86,41 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     
-    const cartera = await db.cartera.create({
+    const deuda = await db.deuda.create({
       data: {
-        car_codigo: body.car_codigo,
-        car_cliente: body.car_cliente,
-        car_cliente_nombre: body.car_cliente_nombre,
-        car_ctasocio: body.car_ctasocio,
-        car_numsucursal: body.car_numsucursal,
-        car_monto: parseFloat(body.car_monto),
-        car_tasa: parseFloat(body.car_tasa),
-        car_totaldeuda: parseFloat(body.car_totaldeuda),
-        car_fc_desembolso: body.car_fc_desembolso,
-        car_fc_vencimiento: body.car_fc_vencimiento,
-        car_fc_ultimopago: body.car_fc_ultimopago,
-        car_fc_corte: body.car_fc_corte,
-        car_fc_carga: body.car_fc_carga,
-        car_cap_vigente: parseFloat(body.car_cap_vigente),
-        car_cap_vencido: parseFloat(body.car_cap_vencido),
-        car_cap_legal: parseFloat(body.car_cap_legal),
-        car_cap_castigado: parseFloat(body.car_cap_castigado),
-        car_mora: parseFloat(body.car_mora),
-        car_interes: parseFloat(body.car_interes),
-        car_cap_cuotas: body.car_cap_cuotas ? parseInt(body.car_cap_cuotas) : null,
-        car_valor_cuota: body.car_valor_cuota ? parseFloat(body.car_valor_cuota) : null,
-        car_frecuencia: body.car_frecuencia,
-        car_plazo: body.car_plazo ? parseInt(body.car_plazo) : null,
-        car_diasvencidos: body.car_diasvencidos ? parseInt(body.car_diasvencidos) : null,
-        car_status: body.car_status,
-        car_condicion: body.car_condicion,
-        car_primero: body.car_primero,
-        car_ejecutivo: body.car_ejecutivo,
-        car_cejecutivo: body.car_cejecutivo,
-        car_gestor: body.car_gestor,
-        car_producto: body.car_producto,
-        car_tipo_prod: body.car_tipo_prod,
-        car_garante: body.car_garante,
-        car_garantia: body.car_garantia,
-        car_abogado: body.car_abogado,
-        car_usuario_apro: body.car_usuario_apro,
-        car_observaciones: body.car_observaciones,
+        deu_codigo: body.deu_codigo,
+        deu_cliente: body.deu_cliente,
+        deu_cliente_nombre: body.deu_cliente_nombre,
+        deu_ctasocio: body.deu_ctasocio,
+        deu_numsucursal: body.deu_numsucursal,
+        deu_monto: parseFloat(body.deu_monto),
+        deu_tasa: parseFloat(body.deu_tasa),
+        deu_totaldeuda: parseFloat(body.deu_totaldeuda),
+        deu_fc_desembolso: body.deu_fc_desembolso,
+        deu_fc_vencimiento: body.deu_fc_vencimiento,
+        deu_fc_ultimopago: body.deu_fc_ultimopago,
+        deu_fc_corte: body.deu_fc_corte,
+        deu_fc_carga: body.deu_fc_carga,
+        deu_cap_vigente: parseFloat(body.deu_cap_vigente),
+        deu_cap_vencido: parseFloat(body.deu_cap_vencido),
+        deu_cap_legal: parseFloat(body.deu_cap_legal),
+        deu_cap_castigado: parseFloat(body.deu_cap_castigado),
+        deu_mora: parseFloat(body.deu_mora),
+        deu_interes: parseFloat(body.deu_interes),
+        deu_cap_cuotas: body.deu_cap_cuotas ? parseInt(body.deu_cap_cuotas) : null,
+        deu_valor_cuota: body.deu_valor_cuota ? parseFloat(body.deu_valor_cuota) : null,
+        deu_frecuencia: body.deu_frecuencia,
+        deu_plazo: body.deu_plazo ? parseInt(body.deu_plazo) : null,
+        deu_diasvencidos: body.deu_diasvencidos ? parseInt(body.deu_diasvencidos) : null,
+        deu_status: body.deu_status,
+        deu_condicion: body.deu_condicion,
+        deu_producto: body.deu_producto,
+        deu_tipo_prod: body.deu_tipo_prod,
+        deu_garante: body.deu_garante,
+        deu_garantia: body.deu_garantia,
+        deu_abogado: body.deu_abogado,
+        deu_usuario_apro: body.deu_usuario_apro,
+        deu_observaciones: body.deu_observaciones,
         clienteId: body.clienteId
       },
       include: {
@@ -132,11 +128,11 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    return NextResponse.json(cartera, { status: 201 })
+    return NextResponse.json(deuda, { status: 201 })
   } catch (error) {
-    console.error('Error creating cartera:', error)
+    console.error('Error creating deuda:', error)
     return NextResponse.json(
-      { error: 'Error al crear registro de cartera' },
+      { error: 'Error al crear registro de deuda' },
       { status: 500 }
     )
   }

@@ -90,19 +90,22 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     
-    const tarea = await db.tareaCobranza.create({
+    const tareaCobranza = await db.tareaCobranza.create({
       data: {
         tar_titulo: body.tar_titulo,
         tar_descripcion: body.tar_descripcion,
         tar_estado: body.tar_estado || 'NUEVAS',
         tar_prioridad: body.tar_prioridad || 'MEDIA',
+        tar_fecha_creacion: new Date(),
+        tar_fecha_asignacion: body.tar_fecha_asignacion ? new Date(body.tar_fecha_asignacion) : null,
         tar_fecha_vencimiento: body.tar_fecha_vencimiento ? new Date(body.tar_fecha_vencimiento) : null,
+        tar_fecha_completada: body.tar_fecha_completada ? new Date(body.tar_fecha_completada) : null,
         tar_tipo_contacto: body.tar_tipo_contacto,
         tar_resultado_contacto: body.tar_resultado_contacto,
         tar_observaciones: body.tar_observaciones,
         tar_acuerdos_pago: body.tar_acuerdos_pago,
         tar_proximo_contacto: body.tar_proximo_contacto,
-        tar_monto_acordado: body.tar_monto_acordado,
+        tar_monto_acordado: body.tar_monto_acordado ? parseFloat(body.tar_monto_acordado) : null,
         tar_fecha_acuerdo: body.tar_fecha_acuerdo,
         deudaId: body.deudaId,
         gestorId: body.gestorId
@@ -117,11 +120,11 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    return NextResponse.json(tarea, { status: 201 })
+    return NextResponse.json(tareaCobranza, { status: 201 })
   } catch (error) {
-    console.error('Error creating tarea:', error)
+    console.error('Error creating tareaCobranza:', error)
     return NextResponse.json(
-      { error: 'Error al crear tarea' },
+      { error: 'Error al crear tarea de cobranza' },
       { status: 500 }
     )
   }

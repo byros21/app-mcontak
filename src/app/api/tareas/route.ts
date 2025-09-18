@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { Tarea } from '@prisma/client'
+import { TareaCobranza } from '@prisma/client'
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || ''
     const estado = searchParams.get('estado') || ''
     const prioridad = searchParams.get('prioridad') || ''
-    const asesorId = searchParams.get('asesorId') || ''
+    const gestorId = searchParams.get('gestorId') || ''
 
     const skip = (page - 1) * limit
 
@@ -32,12 +32,12 @@ export async function GET(request: NextRequest) {
       where.tar_prioridad = prioridad
     }
 
-    if (asesorId) {
-      where.asesorId = asesorId
+    if (gestorId) {
+      where.gestorId = gestorId
     }
 
     const [tareas, total] = await Promise.all([
-      db.tarea.findMany({
+      db.tareaCobranza.findMany({
         where,
         skip,
         take: limit,
@@ -47,26 +47,26 @@ export async function GET(request: NextRequest) {
           { createdAt: 'desc' }
         ],
         include: {
-          asesor: {
+          gestor: {
             select: {
-              ase_nombre: true,
-              ase_codigo: true
+              ges_nombre: true,
+              ges_codigo: true
             }
           },
-          cartera: {
+          deuda: {
             select: {
-              car_codigo: true,
-              car_cliente_nombre: true,
-              car_monto: true
+              deu_codigo: true,
+              deu_cliente_nombre: true,
+              deu_monto: true
             }
           }
         }
       }),
-      db.tarea.count({ where })
+      db.tareaCobranza.count({ where })
     ])
 
     // Calculate summary statistics
-    const summary = await db.tarea.groupBy({
+    const summary = await db.tareaCobranza.groupBy({
       by: ['tar_estado'],
       _count: {
         tar_estado: true
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
       where: search ? where : {}
     })
 
-    const prioritySummary = await db.tarea.groupBy({
+    const prioritySummary = await db.tareaCobranza.groupBy({
       by: ['tar_prioridad'],
       _count: {
         tar_prioridad: true
@@ -106,21 +106,29 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     
-    const tarea = await db.tarea.create({
+    const tareaCobranza = await db.tareaCobranza.create({
       data: {
         tar_titulo: body.tar_titulo,
         tar_descripcion: body.tar_descripcion,
-        tar_estado: body.tar_estado || 'PENDIENTE',
+        tar_estado: body.tar_estado || 'NUEVAS',
         tar_prioridad: body.tar_prioridad || 'MEDIA',
+        tar_fecha_creacion: new Date(),
+        tar_fecha_asignacion: body.tar_fecha_asignacion ? new Date(body.tar_fecha_asignacion) : null,
         tar_fecha_vencimiento: body.tar_fecha_vencimiento ? new Date(body.tar_fecha_vencimiento) : null,
-        tar_tipo: body.tar_tipo,
+        tar_fecha_completada: body.tar_fecha_completada ? new Date(body.tar_fecha_completada) : null,
+        tar_tipo_contacto: body.tar_tipo_contacto,
+        tar_resultado_contacto: body.tar_resultado_contacto,
         tar_observaciones: body.tar_observaciones,
-        carteraId: body.carteraId,
-        asesorId: body.asesorId
+        tar_acuerdos_pago: body.tar_acuerdos_pago,
+        tar_proximo_contacto: body.tar_proximo_contacto,
+        tar_monto_acordado: body.tar_monto_acordado ? parseFloat(body.tar_monto_acordado) : null,
+        tar_fecha_acuerdo: body.tar_fecha_acuerdo,
+        deudaId: body.deudaId,
+        gestorId: body.gestorId
       },
       include: {
-        asesor: true,
-        cartera: {
+        gestor: true,
+        deuda: {
           include: {
             cliente: true
           }
@@ -128,11 +136,11 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    return NextResponse.json(tarea, { status: 201 })
+    return NextResponse.json(tareaCobranza, { status: 201 })
   } catch (error) {
-    console.error('Error creating tarea:', error)
+    console.error('Error creating tareaCobranza:', error)
     return NextResponse.json(
-      { error: 'Error al crear tarea' },
+      { error: 'Error al crear tarea de cobranza' },
       { status: 500 }
     )
   }

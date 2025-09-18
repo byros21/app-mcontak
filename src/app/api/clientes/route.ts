@@ -37,12 +37,20 @@ export async function GET(request: NextRequest) {
         take: limit,
         orderBy: { createdAt: 'desc' },
         include: {
-          carteras: {
+          empresa: {
             select: {
-              car_monto: true,
-              car_totaldeuda: true,
-              car_diasvencidos: true,
-              car_status: true
+              id: true,
+              emp_codigo: true,
+              emp_nombre: true,
+              emp_ruc: true
+            }
+          },
+          deudas: {
+            select: {
+              deu_monto: true,
+              deu_totaldeuda: true,
+              deu_diasvencidos: true,
+              deu_status: true
             }
           }
         }
@@ -93,7 +101,8 @@ export async function POST(request: NextRequest) {
         cli_observaciones: body.cli_observaciones
       },
       include: {
-        carteras: true
+        empresa: true,
+        deudas: true
       }
     })
 
